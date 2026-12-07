@@ -1,5 +1,6 @@
 // Plays the app for a translated extension: network (with a cookie store, like URLSession), settings,
 // shared resources and crypto. Usage: bun host.mjs <extension.js> [query]
+// PREFS='{"Address":"http://127.0.0.1:25600"}' fills in a source's settings (string values, by key) before it starts.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -10,6 +11,8 @@ const resources = {
   'okhttp3/internal/publicsuffix/PublicSuffixDatabase.list': path.join(here, 'res/PublicSuffixDatabase.list'),
 };
 const prefs = {};
+const seeds = JSON.parse(process.env.PREFS || '{}');
+const seeded = (k) => { const key = k.slice(k.indexOf('/') + 1); return key in seeds ? `s:${seeds[key]}` : undefined; };
 const cookies = new Map(); // host -> Map(name -> value)
 const stats = { requests: 0, netMs: 0, bytes: 0 };
 
@@ -145,7 +148,7 @@ globalThis.exia = {
   },
   image(op, args, data) { if (!skia) throw new Error('no image engine'); const t0 = performance.now(); try { return imageOps[op](JSON.parse(args), data); } finally { stats.imageMs = (stats.imageMs || 0) + performance.now() - t0; } },
   imageBytes(op, args, data) { if (!skia) throw new Error('no image engine'); const t0 = performance.now(); try { return imageByteOps[op](JSON.parse(args), data); } finally { stats.imageMs = (stats.imageMs || 0) + performance.now() - t0; } },
-  prefGet: (k) => prefs[k],
+  prefGet: (k) => prefs[k] ?? seeded(k),
   prefSet: (k, v) => { if (v == null) delete prefs[k]; else prefs[k] = v; },
   log: (level, message) => { if (process.env.VERBOSE) console.error(`[log ${level}]`, message); },
   resource: (name) => (resources[name] ? i8(fs.readFileSync(resources[name])) : null),

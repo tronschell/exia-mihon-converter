@@ -30,7 +30,10 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.reflect.KClass
 
-/** A call: the client's interceptors, then its network interceptors, then the app's network stack. */
+/**
+ * A call: the client's interceptors, then the sign-in follow-ups, then its network interceptors, then the app's network
+ * stack (OkHttp's order, with RetryAndFollowUpInterceptor's place kept for the authenticator).
+ */
 class ExiaCall(val client: OkHttpClient, private val originalRequest: Request) : Call {
     @Volatile private var canceled = false
     private var executed = false
@@ -39,7 +42,7 @@ class ExiaCall(val client: OkHttpClient, private val originalRequest: Request) :
     override fun execute(): Response {
         check(!executed) { "Already Executed" }
         executed = true
-        return Chain(this, client.interceptors() + client.networkInterceptors() + Terminal, 0, originalRequest).proceed(originalRequest)
+        return Chain(this, client.interceptors() + Authentication + client.networkInterceptors() + Terminal, 0, originalRequest).proceed(originalRequest)
     }
 
     override fun enqueue(responseCallback: Callback) {
@@ -71,6 +74,34 @@ class ExiaCall(val client: OkHttpClient, private val originalRequest: Request) :
     override fun <T : Any> tag(type: KClass<T>, computeIfAbsent: () -> T): T = computeIfAbsent()
     override fun <T : Any> tag(type: Class<T>, computeIfAbsent: () -> T): T = computeIfAbsent()
     override fun clone(): Call = ExiaCall(client, originalRequest)
+
+    /**
+     * A 401 goes to the client's authenticator, as in OkHttp, and the request it returns is sent instead: sources for
+     * servers people run themselves (Komga, Kavita, Suwayomi, LANraragi) sign in with Basic auth only when asked.
+     * The authenticator sees the earlier answers as priorResponse, and gives up by returning null.
+     */
+    private object Authentication : Interceptor {
+        private const val MAX_FOLLOW_UPS = 20
+
+        override fun intercept(chain: Interceptor.Chain): Response {
+            val call = chain.call() as ExiaCall
+            val authenticator = call.client.authenticator()
+            var request = chain.request()
+            var prior: Response? = null
+            var followUps = 0
+            while (true) {
+                var response = chain.proceed(request)
+                if (prior != null) response = response.newBuilder().priorResponse(prior).build()
+                if (response.code != 401 || authenticator === okhttp3.Authenticator.NONE || followUps >= MAX_FOLLOW_UPS) return response
+                val next = authenticator.authenticate(null, response) ?: return response
+                if (call.isCanceled()) throw IOException("Canceled")
+                response.close()
+                prior = response.newBuilder().body(ByteArray(0).toResponseBody(null)).build()
+                request = next
+                followUps++
+            }
+        }
+    }
 
     private object Terminal : Interceptor {
         override fun intercept(chain: Interceptor.Chain): Response {

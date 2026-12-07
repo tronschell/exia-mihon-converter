@@ -138,6 +138,7 @@ def main():
             if e.code != 404: raise
     engine = engine_version()
     repo, rows = read_index()
+    every = [r for r in rows if r['jar'] and r['lib'].startswith('1.')]
     langs = set(filter(None, a.langs.split(',')))
     if langs:
         rows = [r for r in rows if langs & {s['lang'] for s in r['sources']}]
@@ -191,7 +192,8 @@ def main():
         print(f'{done} of {len(todo)} translated', flush=True)
 
     exts = []
-    for r in rows:
+    # Every extension the mirror has, not only this run's languages: a run for one language keeps the others listed.
+    for r in every:
         s = state.get(r['pkg'])
         if not s or 'file' not in s: continue
         exts.append({k: r[k] for k in ('pkg', 'name', 'versionCode', 'versionName', 'lib', 'nsfw', 'icon', 'sources')}
