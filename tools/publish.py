@@ -205,7 +205,9 @@ def main():
         s = state.get(r['pkg'])
         if not s or 'file' not in s: continue
         # A kept translation is listed with the version it was made from, so the app doesn't offer it as an update.
-        listed = s.get('row') or ({k: r[k] for k in LISTED} | {'versionCode': int(s['key'].split('-')[0])} if 'failed' in s else r)
+        code = int(s['key'].split('-')[0])
+        listed = s.get('row') or (r | {'versionCode': code, 'versionName': f'{code // 100000}.{code // 1000 % 100}.{code % 1000}'}
+                                   if 'failed' in s else r)
         exts.append({k: listed[k] for k in LISTED}
                     | {'file': s['file'], 'size': s['size'], 'gzSize': s['gzSize'], 'sha256': s['sha256'], 'needs': s['needs']})
     index = repo | {'source': 'https://raw.githubusercontent.com/keiyoushi/extensions/repo/', 'engine': engine,
