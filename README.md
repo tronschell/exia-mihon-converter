@@ -23,4 +23,12 @@ bun harness/host.mjs out/tachiyomi-es.mangatv-v1.6.7.js "one piece"
 BUN_JSC_useJIT=0 bun harness/host.mjs out/...js    # JavaScriptCore without JIT, as in an iOS app
 ```
 
+Before a runtime change ships, record real sites once with the mirror's files and replay them with the new
+translation: every reply has to match.
+
+```sh
+FIXED_NOW=1797270000000 RECORD=tape.json OUTPUT=old.json bun harness/host.mjs mirror.js a
+FIXED_NOW=1797270000000 REPLAY=tape.json OUTPUT=new.json BUN_JSC_useJIT=0 bun harness/host.mjs out/new.js a
+```
+
 The workflow needs one secret, `EXIA_MIHON_UPLOAD_TOKEN`, the mirror's upload token.
