@@ -264,7 +264,15 @@ public final class StringUtil {
     }
 
     public static boolean inSorted(String needle, String[] haystack) {
-        return Arrays.binarySearch(haystack, needle) >= 0;
+        int lo = 0, hi = haystack.length - 1;
+        while (lo <= hi) {
+            int mid = (lo + hi) >>> 1;
+            int c = exia.js.Text.order(haystack[mid], needle);
+            if (c < 0) lo = mid + 1;
+            else if (c > 0) hi = mid - 1;
+            else return true;
+        }
+        return false;
     }
 
     /**

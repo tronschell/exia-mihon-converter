@@ -57,7 +57,7 @@ object Runner {
     fun handle(request: String): String = try {
         val r = json.parseToJsonElement(request).jsonObject
         val result = run(r)
-        buildJsonObject { put("ok", result) }.toString()
+        exia.js.JsonText.write(buildJsonObject { put("ok", result) })
     } catch (e: Throwable) {
         exia.js.Host.log(3, "failed: " + e + "\n" + exia.js.Host.jsStack(e))
         buildJsonObject {
