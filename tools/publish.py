@@ -20,6 +20,7 @@ STATE = os.path.join(WORK, 'state.json')
 MIRROR = os.environ.get('EXIA_MIHON_MIRROR', 'https://mihon.projectexia.com')
 TOKEN = os.environ.get('EXIA_MIHON_UPLOAD_TOKEN')
 BATCH = 60
+LISTED = ('pkg', 'name', 'versionCode', 'versionName', 'lib', 'nsfw', 'icon', 'sources')
 
 
 def signed(v):
@@ -144,7 +145,7 @@ def main():
         rows = [r for r in rows if langs & {s['lang'] for s in r['sources']}]
     rows = [r for r in rows if r['jar'] and r['lib'].startswith('1.')]
     if a.limit: rows = rows[:a.limit]
-    todo = [r for r in rows if state.get(r['pkg'], {}).get('key') != f"{r['versionCode']}-{engine}"]
+    todo = [r for r in rows if f"{r['versionCode']}-{engine}" not in (state.get(r['pkg'], {}).get('key'), state.get(r['pkg'], {}).get('failed'))]
     print(f'{repo["name"]}: {len(rows)} extensions, {len(todo)} to translate (engine {engine})', flush=True)
 
     def fetch(r):
@@ -166,10 +167,16 @@ def main():
             name = os.path.basename(jar)[:-4]
             js = os.path.join(out, name + '.js')
             # An extension that uses a class the runtime doesn't have yet (android.webkit.WebView) comes out empty. It's
-            # noted, so it's tried again only when it or the engine changes.
+            # noted, so it's tried again only when it or the engine changes, and the last translation that worked stays
+            # published with its own version.
             if results.get(name) not in ('ok', 'problems') or not os.path.exists(js) or os.path.getsize(js) == 0:
-                state[r['pkg']] = {'key': key, 'skipped': results.get(name, 'missing')}
-                print(f'  skipped  {name} ({results.get(name, "missing")})')
+                prev = state.get(r['pkg'], {})
+                if 'file' in prev:
+                    state[r['pkg']] = prev | {'failed': key, 'skipped': results.get(name, 'missing')}
+                    print(f'  kept     {name} ({results.get(name, "missing")}, still {prev["file"]})')
+                else:
+                    state[r['pkg']] = {'key': key, 'skipped': results.get(name, 'missing')}
+                    print(f'  skipped  {name} ({results.get(name, "missing")})')
             else:
                 data = open(js, 'rb').read()
                 file = f"{r['pkg']}-{key}.js"
@@ -181,7 +188,8 @@ def main():
                 if not a.no_upload:
                     put(f'{REPO}/js/{file}', gz, 'text/javascript; charset=utf-8', 'gzip')
                 state[r['pkg']] = {'key': key, 'file': file, 'size': len(data), 'gzSize': os.path.getsize(gz),
-                                   'sha256': hashlib.sha256(data).hexdigest(), 'needs': needs(problems)}
+                                   'sha256': hashlib.sha256(data).hexdigest(), 'needs': needs(problems),
+                                   'row': {k: r[k] for k in LISTED}}
                 if not a.no_upload: os.remove(gz)
             for f in (js, os.path.join(out, name + '.problems.txt'), jar):
                 if os.path.exists(f): os.remove(f)
@@ -196,7 +204,9 @@ def main():
     for r in every:
         s = state.get(r['pkg'])
         if not s or 'file' not in s: continue
-        exts.append({k: r[k] for k in ('pkg', 'name', 'versionCode', 'versionName', 'lib', 'nsfw', 'icon', 'sources')}
+        # A kept translation is listed with the version it was made from, so the app doesn't offer it as an update.
+        listed = s.get('row') or ({k: r[k] for k in LISTED} | {'versionCode': int(s['key'].split('-')[0])} if 'failed' in s else r)
+        exts.append({k: listed[k] for k in LISTED}
                     | {'file': s['file'], 'size': s['size'], 'gzSize': s['gzSize'], 'sha256': s['sha256'], 'needs': s['needs']})
     index = repo | {'source': 'https://raw.githubusercontent.com/keiyoushi/extensions/repo/', 'engine': engine,
                     'generated': int(time.time()), 'extensions': sorted(exts, key=lambda e: e['name'].lower())}
