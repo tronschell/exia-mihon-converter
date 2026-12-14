@@ -1,6 +1,8 @@
 // Plays the app for a translated extension: network (with a cookie store, like URLSession), settings,
 // shared resources and crypto. Usage: bun host.mjs <extension.js> [query]
 // PREFS='{"Address":"http://127.0.0.1:25600"}' fills in a source's settings (string values, by key) before it starts.
+// RECORD=tape.json saves every response; REPLAY=tape.json answers from it without the network, so two translations of
+// an extension can be compared on the same pages. FIXED_NOW=<ms> stops the clock, OUTPUT=out.json keeps every reply.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -15,6 +17,17 @@ const seeds = JSON.parse(process.env.PREFS || '{}');
 const seeded = (k) => { const key = k.slice(k.indexOf('/') + 1); return key in seeds ? `s:${seeds[key]}` : undefined; };
 const cookies = new Map(); // host -> Map(name -> value)
 const stats = { requests: 0, netMs: 0, bytes: 0 };
+const tape = process.env.REPLAY ? JSON.parse(fs.readFileSync(process.env.REPLAY, 'utf8')) : [];
+const played = new Map();
+const tapeKey = (m, body) => `${m.method} ${m.url} ${body ? crypto.createHash('sha1').update(body).digest('hex') : ''}`;
+if (process.env.FIXED_NOW) {
+  const now = Number(process.env.FIXED_NOW);
+  const RealDate = Date;
+  globalThis.Date = class extends RealDate {
+    constructor(...a) { if (a.length) super(...a); else super(now); }
+    static now() { return now; }
+  };
+}
 
 function cookieHeader(url) {
   const host = new URL(url).hostname;
@@ -109,6 +122,20 @@ globalThis.exia = {
     if (!headers.has('cookie')) { const c = cookieHeader(m.url); if (c) headers.set('cookie', c); }
     const t0 = performance.now();
     stats.requests++;
+    if (process.env.REPLAY) {
+      const key = tapeKey(m, body && Buffer.from(u8(body)));
+      const n = played.get(key) || 0;
+      played.set(key, n + 1);
+      const hits = tape.filter((t) => t.key === key);
+      const t = hits[Math.min(n, hits.length - 1)];
+      queueMicrotask(() => {
+        if (!t) return done(null, null, 'not recorded: ' + key);
+        for (const [k, v] of t.headers) if (k === 'set-cookie') exia.cookieSet(t.url, v);
+        stats.bytes += t.body.length;
+        done(JSON.stringify({ status: t.status, statusText: t.statusText, url: t.url, headers: t.headers }), i8(Buffer.from(t.body, 'base64')), null);
+      });
+      return;
+    }
     (async () => {
       let url = m.url, method = m.method, reqBody = body ? Buffer.from(u8(body)) : undefined, res;
       for (let hop = 0; hop < 10; hop++) {
@@ -132,6 +159,7 @@ globalThis.exia = {
       const out = [];
       res.headers.forEach((v, k) => { if (k !== 'content-encoding' && k !== 'content-length' && k !== 'set-cookie') out.push([k, v]); });
       for (const c of res.headers.getSetCookie?.() ?? []) out.push(['set-cookie', c]);
+      if (process.env.RECORD) tape.push({ key: tapeKey(m, body && Buffer.from(u8(body))), status: res.status, statusText: res.statusText, url, headers: out, body: Buffer.from(buf).toString('base64') });
       done(JSON.stringify({ status: res.status, statusText: res.statusText, url, headers: out }), i8(buf), null);
     })().catch((e) => done(null, null, String(e)));
   },
@@ -201,11 +229,13 @@ if (import.meta.main || process.argv[1] === new URL(import.meta.url).pathname) {
   const file = process.argv[2];
   const query = process.argv[3] || 'a';
   const report = { file: path.basename(file), size: fs.statSync(file).size };
+  const outputs = {};
   const timed = async (label, req) => {
     const n0 = stats.netMs, r0 = stats.requests;
     const t0 = performance.now();
     const r = await call(req);
     const ms = performance.now() - t0;
+    outputs[label] = label === 'image' && r.ok ? { ...r.ok, data: crypto.createHash('sha256').update(deliveries.get(r.ok.data) ?? '').digest('hex') } : r;
     report[label] = { ms: +ms.toFixed(1), cpuMs: +(ms - (stats.netMs - n0)).toFixed(1), requests: stats.requests - r0, ...(r.error ? { error: r.error } : {}) };
     return r.ok;
   };
@@ -247,6 +277,8 @@ if (import.meta.main || process.argv[1] === new URL(import.meta.url).pathname) {
   report.rssMB = +(mem.rss / 1048576).toFixed(1);
   report.heapMB = +(mem.heapUsed / 1048576).toFixed(1);
   report.imageMs = +(stats.imageMs || 0).toFixed(1);
+  if (process.env.RECORD) fs.writeFileSync(process.env.RECORD, JSON.stringify(tape));
+  if (process.env.OUTPUT) fs.writeFileSync(process.env.OUTPUT, JSON.stringify(outputs, null, 1));
   console.log(JSON.stringify(report));
   process.exit(0);
 }
