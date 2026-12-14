@@ -91,7 +91,7 @@ object Runner {
         "details", "chapters" -> {
             val details = r["method"]!!.jsonPrimitive.content == "details"
             val update = block { source(r).getMangaUpdate(manga(r["manga"]!!.jsonObject), emptyList(), details, !details) }
-            if (details) manga(update.manga) else JsonArray(update.chapters.map(::chapter))
+            if (details) manga(block { update.manga() }) else JsonArray(block { update.chapters() }.map(::chapter))
         }
         "pages" -> JsonArray(block { source(r).getPageList(chapter(r["chapter"]!!.jsonObject)) }.map { p ->
             buildJsonObject { put("index", p.index); put("url", p.url); put("imageUrl", p.imageUrl) }

@@ -12,6 +12,9 @@ interface SManga {
     var status: Int
     var description: String?
     var genre: String?
+    var genres: List<String>
+        get() = genre.splitList()
+        set(value) { genre = value.joinToString().ifEmpty { null } }
     var update_strategy: UpdateStrategy
     var memo: JsonObject
     var initialized: Boolean
@@ -47,13 +50,23 @@ interface SChapter {
     var name: String
     var chapter_number: Float
     var scanlator: String?
+    var scanlators: List<String>
+        get() = scanlator.splitList()
+        set(value) { scanlator = value.joinToString().ifEmpty { null } }
+    var thumbnail: Thumbnail?
+        get() = null
+        set(value) {}
     var date_upload: Long
     var memo: JsonObject
+
+    class Thumbnail(val url: String, val aspectRatio: Double = 1.0)
 
     companion object {
         fun create(): SChapter = SChapterImpl()
     }
 }
+
+private fun String?.splitList(): List<String> = this?.split(", ")?.map { it.trim() }?.filterNot { it.isBlank() }?.distinct().orEmpty()
 
 class SChapterImpl : SChapter {
     override var url: String = ""
@@ -106,6 +119,18 @@ class MangasPage(val mangas: List<SManga>, val hasNextPage: Boolean) {
     fun copy(mangas: List<SManga> = this.mangas, hasNextPage: Boolean = this.hasNextPage): MangasPage = MangasPage(mangas, hasNextPage)
 }
 
-class SMangaUpdate(val manga: SManga, val chapters: List<SChapter>)
+class SMangaUpdate(
+    val manga: suspend () -> SManga,
+    val chapters: suspend () -> List<SChapter>,
+    val related: (suspend () -> List<SManga>)? = null,
+) {
+    constructor(manga: SManga, chapters: List<SChapter>, related: List<SManga>? = null) :
+        this({ manga }, { chapters }, related?.let { list -> suspend { list } })
+
+    constructor(manga: SManga, chapters: suspend () -> List<SChapter>, related: (suspend () -> List<SManga>)? = null) :
+        this({ manga }, chapters, related)
+
+    constructor(manga: SManga, chapters: List<SChapter>) : this({ manga }, { chapters })
+}
 
 enum class UpdateStrategy { ALWAYS_UPDATE, ONLY_FETCH_ONCE }
