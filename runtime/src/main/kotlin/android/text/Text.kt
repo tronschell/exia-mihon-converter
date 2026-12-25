@@ -28,6 +28,9 @@ object Html {
     }
 
     @JvmStatic fun fromHtml(source: String): Spanned = fromHtml(source, 0)
+
+    @JvmStatic fun escapeHtml(text: CharSequence): String =
+        text.toString().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 }
 
 open class SpannableString(private val source: CharSequence) : Spannable {

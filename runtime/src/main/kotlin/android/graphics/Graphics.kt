@@ -70,6 +70,9 @@ class Bitmap internal constructor(internal val handle: Int, private var w: Int, 
             return Bitmap(r!!.toInt(), width, height)
         }
 
+        @JvmStatic fun createBitmap(colors: IntArray, width: Int, height: Int, config: Config): Bitmap =
+            createBitmap(width, height, config).also { it.setPixels(colors, 0, width, 0, 0, width, height) }
+
         @JvmStatic fun createBitmap(source: Bitmap, x: Int, y: Int, width: Int, height: Int): Bitmap {
             val out = createBitmap(width, height, Config.ARGB_8888)
             Canvas(out).drawBitmap(source, Rect(x, y, x + width, y + height), Rect(0, 0, width, height), null)
@@ -145,7 +148,10 @@ open class Rect {
     fun isEmpty(): Boolean = left >= right || top >= bottom
     fun centerX(): Int = (left + right) / 2
     fun centerY(): Int = (top + bottom) / 2
+    fun exactCenterX(): Float = (left + right) * 0.5f
+    fun exactCenterY(): Float = (top + bottom) * 0.5f
     fun offset(dx: Int, dy: Int) { left += dx; right += dx; top += dy; bottom += dy }
+    fun inset(dx: Int, dy: Int) { left += dx; right -= dx; top += dy; bottom -= dy }
     override fun toString(): String = "Rect($left, $top - $right, $bottom)"
 }
 
@@ -303,6 +309,7 @@ open class Canvas(private val bitmap: Bitmap) {
     fun restoreToCount(count: Int) { while (stack.size >= count && stack.isNotEmpty()) restore() }
     fun translate(dx: Float, dy: Float) { matrix.preTranslate(dx, dy) }
     fun scale(sx: Float, sy: Float) { matrix.preScale(sx, sy) }
+    fun scale(sx: Float, sy: Float, px: Float, py: Float) { translate(px, py); scale(sx, sy); translate(-px, -py) }
     fun rotate(degrees: Float) { matrix.preRotate(degrees) }
     fun rotate(degrees: Float, px: Float, py: Float) { translate(px, py); rotate(degrees); translate(-px, -py) }
     fun concat(m: Matrix?) { if (m != null) matrix.concat(m) }
