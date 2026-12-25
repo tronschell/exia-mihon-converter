@@ -5,7 +5,7 @@ exec(compile(src, 'tools/publish.py', 'exec'))
 i, n, every = int(os.environ['SHARD']), int(os.environ['SHARDS']), int(os.environ['EVERY'])
 get = lambda u: (lambda b: gzip.decompress(b) if b[:2] == b'\x1f\x8b' else b)(urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'exia-mihon-converter'}), timeout=60).read())
 state = json.loads(get(f'{MIRROR}/{REPO}/state.json'))
-rows = sorted((r for r in read_index()[1] if r['jar'] and r['lib'].startswith('1.')), key=lambda r: r['pkg'])[i::n]
+rows = sorted((r for r in read_index()[1] if r['jar'] and r['lib'].startswith('1.') and re.search(r'(hotcomics|webofcomics|en\.jnovel|en\.bookwalker|galaxscanlator|merlinscans|paradoxscans|siyahmelek|korelimanga|meosss|mgreadio|ragnarscans|mangadrama|mangaruhu|sangchanhteam|dumanwu|rumanhua|rumanhuaunoriginal|hanabimanga|thedrawplay|mangaruu|soraraw|tsukicomics|tr\.mangatr|ebookjapan)$', r['pkg'])), key=lambda r: r['pkg'])[i::n]
 os.makedirs(WORK + '/jars', exist_ok=True)
 def fetch(r):
     p = os.path.join(WORK, 'jars', r['jar'].rsplit('/', 1)[1]); urllib.request.urlretrieve(r['jar'], p); return p
@@ -33,7 +33,7 @@ def one(t):
     elif f in broken: d |= {'status': 'broken', 'why': broken[f]}
     else:
         d['status'] = 'ok'
-        if k % every == 0 and r['nsfw'] != 3:
+        if k % every == 0:
             w = os.path.join(WORK, name); fixed = str(int(time.time() * 1000))
             if d['old']:
                 old = w + '.old.js'; open(old, 'wb').write(get(f"{MIRROR}/{REPO}/js/{s['file']}"))
