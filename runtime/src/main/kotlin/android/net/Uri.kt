@@ -10,6 +10,7 @@ abstract class Uri {
     abstract fun getPath(): String?
     abstract fun getEncodedPath(): String?
     abstract fun getQuery(): String?
+    abstract fun getEncodedQuery(): String?
     abstract fun getQueryParameter(key: String): String?
     abstract fun getPathSegments(): List<String>
     abstract fun getLastPathSegment(): String?
@@ -22,6 +23,7 @@ abstract class Uri {
         override fun getPath(): String? = uri.path
         override fun getEncodedPath(): String? = uri.rawPath
         override fun getQuery(): String? = uri.query
+        override fun getEncodedQuery(): String? = uri.rawQuery
         override fun getQueryParameter(key: String): String? =
             uri.rawQuery?.split('&')?.map { it.split('=', limit = 2) }?.firstOrNull { decode(it[0]) == key }?.let { if (it.size > 1) decode(it[1]) else "" }
         override fun getPathSegments(): List<String> = uri.path.orEmpty().split('/').filter { it.isNotEmpty() }

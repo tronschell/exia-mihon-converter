@@ -57,6 +57,13 @@ class Bitmap internal constructor(internal val handle: Int, private var w: Int, 
         Host.image("write", "{\"id\":$handle,\"x\":$x,\"y\":$y,\"w\":$width,\"h\":$height}", rgba)
     }
 
+    fun copyPixelsFromBuffer(src: java.nio.Buffer) {
+        val bytes = src as java.nio.ByteBuffer
+        val rgba = ByteArray(w * h * 4)
+        bytes.get(rgba)
+        Host.image("write", "{\"id\":$handle,\"x\":0,\"y\":0,\"w\":$w,\"h\":$h}", rgba)
+    }
+
     companion object {
         @JvmStatic fun createBitmap(width: Int, height: Int, config: Config): Bitmap {
             val r = Host.image("create", "{\"w\":$width,\"h\":$height}", null)
@@ -144,6 +151,7 @@ open class Rect {
 
 open class RectF(@JvmField var left: Float, @JvmField var top: Float, @JvmField var right: Float, @JvmField var bottom: Float) {
     constructor() : this(0f, 0f, 0f, 0f)
+    fun set(left: Float, top: Float, right: Float, bottom: Float) { this.left = left; this.top = top; this.right = right; this.bottom = bottom }
     fun width(): Float = right - left
     fun height(): Float = bottom - top
 }

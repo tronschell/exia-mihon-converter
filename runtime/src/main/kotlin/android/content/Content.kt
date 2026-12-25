@@ -8,6 +8,7 @@ open class Context {
     open fun getSharedPreferences(name: String, mode: Int): SharedPreferences = ExiaPreferences(name)
     open fun getPackageName(): String = "app.exia"
     open fun getCacheDir(): File = File("/cache")
+    open fun getExternalCacheDir(): File? = null
     open fun getCodeCacheDir(): File = File("/codecache")
     open fun getFilesDir(): File = File("/files")
     open fun getClassLoader(): ClassLoader = javaClass.classLoader!!
