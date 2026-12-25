@@ -103,8 +103,10 @@ open class OkHttpClient internal constructor(builder: Builder) : Call.Factory {
         fun writeTimeout(timeout: Long, unit: TimeUnit) = apply { writeTimeout = unit.toMillis(timeout).toInt() }
         fun writeTimeout(duration: Duration) = apply { writeTimeout = duration.inWholeMilliseconds.toInt() }
         fun pingInterval(interval: Long, unit: TimeUnit) = this
+        fun pingInterval(duration: Duration) = this
         fun protocols(protocols: List<Protocol>) = this
         fun dns(dns: Dns) = this
+        fun hostnameVerifier(verifier: javax.net.ssl.HostnameVerifier) = this
         fun proxy(proxy: java.net.Proxy?) = this
         fun connectionPool(pool: ConnectionPool) = this
         fun build(): OkHttpClient = OkHttpClient(this)

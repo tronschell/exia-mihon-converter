@@ -12,6 +12,9 @@ A GitHub Actions run every night translates the extensions that changed and uplo
 - `translator/`: `Driver` translates jars (`./build.sh jars/*.jar` writes `out/<name>.js` and `out/<name>.problems.txt`).
 - `tools/publish.py`: reads Keiyoushi's `index.pb`, translates new and updated extensions in batches, uploads them, and
   writes the index last. Needs JDK 21. `--no-upload` translates without uploading.
+  A failed translation never replaces a published file, and the run fails when nothing translates or more than 25
+  extensions are held on an old version for something the runtime could provide. The run's summary lists what's missing.
+- `harness/check.mjs`: loads each translation and asks it for its sources, so one that can't start isn't published.
 - `harness/host.mjs`: plays the app (network with cookies, settings, crypto, images) and runs popular, search,
   details, chapters, pages and the first page image of one translated extension.
 

@@ -11,6 +11,10 @@ open class Preference(val context: Context) {
     var isVisible: Boolean = true
     var defaultValue: Any? = null
     var onPreferenceChangeListener: OnPreferenceChangeListener? = null
+    var onPreferenceClickListener: OnPreferenceClickListener? = null
+    fun interface OnPreferenceClickListener {
+        fun onPreferenceClick(preference: Preference): Boolean
+    }
     fun interface OnPreferenceChangeListener {
         fun onPreferenceChange(preference: Preference, newValue: Any?): Boolean
     }

@@ -2,22 +2,50 @@ package eu.kanade.tachiyomi.source.model
 
 import android.net.Uri
 import kotlinx.serialization.json.JsonObject
+import kotlin.time.Instant
 
 interface SManga {
     var url: String
     var title: String
+    var altTitles: List<String>
     var thumbnail_url: String?
+    var banner: String?
     var artist: String?
     var author: String?
     var status: Int
+    var language: String?
+    var originalLanguage: String?
+    var contentRating: ContentRating?
+    var rating: Rating?
     var description: String?
     var genre: String?
     var genres: List<String>
         get() = genre.splitList()
         set(value) { genre = value.joinToString().ifEmpty { null } }
+    var externalLinks: List<ExternalLink>
+    var extraInfo: List<ExtraInfo>
+    var trackers: Map<Tracker, String>
+    var stats: Stats
+    var readingMode: ReadingMode?
     var update_strategy: UpdateStrategy
     var memo: JsonObject
     var initialized: Boolean
+
+    class Rating(val score: Int, val votes: Int? = null)
+
+    class ExternalLink(val label: String, val url: String, val language: String? = null)
+
+    class ExtraInfo(val label: String, val value: String)
+
+    enum class Tracker {
+        AniList, Bangumi, Comick, Hikka, Kitsu, MangaBaka, MangaUpdates, MyAnimeList, Shikimori, AnimePlanet, NovelUpdates,
+    }
+
+    data class Stats(val views: Long? = null, val likes: Long? = null, val followers: Long? = null)
+
+    enum class ContentRating { Everyone, Teen, Mature, Adults }
+
+    enum class ReadingMode { RightToLeft, LeftToRight, LongStrip }
 
     companion object {
         const val UNKNOWN = 0
@@ -27,6 +55,8 @@ interface SManga {
         const val PUBLISHING_FINISHED = 4
         const val CANCELLED = 5
         const val ON_HIATUS = 6
+        const val DROPPED = 7
+        const val UPCOMING = 8
         fun create(): SManga = SMangaImpl()
     }
 }
@@ -34,12 +64,23 @@ interface SManga {
 class SMangaImpl : SManga {
     override var url: String = ""
     override var title: String = ""
+    override var altTitles: List<String> = emptyList()
     override var thumbnail_url: String? = null
+    override var banner: String? = null
     override var artist: String? = null
     override var author: String? = null
     override var status: Int = 0
+    override var language: String? = null
+    override var originalLanguage: String? = null
+    override var contentRating: SManga.ContentRating? = null
+    override var rating: SManga.Rating? = null
     override var description: String? = null
     override var genre: String? = null
+    override var externalLinks: List<SManga.ExternalLink> = emptyList()
+    override var extraInfo: List<SManga.ExtraInfo> = emptyList()
+    override var trackers: Map<SManga.Tracker, String> = emptyMap()
+    override var stats: SManga.Stats = SManga.Stats()
+    override var readingMode: SManga.ReadingMode? = null
     override var update_strategy: UpdateStrategy = UpdateStrategy.ALWAYS_UPDATE
     override var memo: JsonObject = JsonObject(emptyMap())
     override var initialized: Boolean = false
@@ -48,7 +89,9 @@ class SMangaImpl : SManga {
 interface SChapter {
     var url: String
     var name: String
+    var volume: String?
     var chapter_number: Float
+    var number: String?
     var scanlator: String?
     var scanlators: List<String>
         get() = scanlator.splitList()
@@ -57,9 +100,23 @@ interface SChapter {
         get() = null
         set(value) {}
     var date_upload: Long
+    var language: String?
+    var contentAccess: ContentAccess
+    var note: String?
+    var stats: Stats
+    var hasMusic: Boolean
     var memo: JsonObject
 
     class Thumbnail(val url: String, val aspectRatio: Double = 1.0)
+
+    data class Stats(val views: Long? = null, val likes: Long? = null)
+
+    sealed interface ContentAccess {
+        data object Open : ContentAccess
+        data object Unlocked : ContentAccess
+        data object Locked : ContentAccess
+        data class Scheduled(val unlockAt: Instant) : ContentAccess
+    }
 
     companion object {
         fun create(): SChapter = SChapterImpl()
@@ -71,9 +128,16 @@ private fun String?.splitList(): List<String> = this?.split(", ")?.map { it.trim
 class SChapterImpl : SChapter {
     override var url: String = ""
     override var name: String = ""
+    override var volume: String? = null
     override var chapter_number: Float = -1f
+    override var number: String? = null
     override var scanlator: String? = null
     override var date_upload: Long = 0
+    override var language: String? = null
+    override var contentAccess: SChapter.ContentAccess = SChapter.ContentAccess.Open
+    override var note: String? = null
+    override var stats: SChapter.Stats = SChapter.Stats()
+    override var hasMusic: Boolean = false
     override var memo: JsonObject = JsonObject(emptyMap())
 }
 
@@ -82,7 +146,13 @@ class Page(
     val url: String = "",
     var imageUrl: String? = null,
     var uri: Uri? = null,
-)
+) {
+    var musicKey: String? = null
+
+    constructor(url: String = "", imageUrl: String? = null, musicKey: String? = null) : this(0, url, imageUrl) {
+        this.musicKey = musicKey
+    }
+}
 
 sealed class Filter<T>(val name: String, var state: T) {
     open class Header(name: String) : Filter<Any>(name, 0)
