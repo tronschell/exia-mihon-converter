@@ -256,7 +256,7 @@ if (import.meta.main || process.argv[1] === new URL(import.meta.url).pathname) {
       // Like the app: details fill in the stored title, whose URL stays the one browsing gave.
       const chapters = await timed('chapters', { method: 'chapters', source: src, manga: { ...manga, ...(details ?? {}), url: manga.url, memo: details?.memo ?? manga.memo } });
       report.chapters.count = chapters?.length;
-      const chapter = chapters?.[0];
+      const chapter = chapters?.at(+(process.env.CHAPTER || 0)); // CHAPTER=-1 opens the oldest, free where new ones are locked
       if (chapter) {
         const pages = await timed('pages', { method: 'pages', source: src, chapter });
         report.pages.count = pages?.length;
